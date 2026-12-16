@@ -47,10 +47,18 @@ async function setup(queueTimeoutMs = 2000) {
   return { call, active, paths, abandoned, ws, relay, received: () => received, peak: () => peak,
     release: () => { auto = true; for (const id of [...active]) finish(id); } };
 }
+// Admit each batch before opening more sockets; earlier reads remain held or queued.
+async function burst(env: Awaited<ReturnType<typeof setup>>, count: number, path = (_n: number) => '/asset.js') {
+  const requests: ReturnType<typeof env.call>[] = [];
+  for (let offset = 0; offset < count; offset += 64) {
+    requests.push(...Array.from({ length: Math.min(64, count - offset) }, (_, n) => env.call(path(offset + n))));
+    await expect.poll(env.received).toBe(requests.length);
+  }
+  return requests;
+}
 it('queues a browser startup burst without exceeding the installed peer stream limit', async () => {
   const env = await setup();
-  const requests = Array.from({ length: 160 }, (_, n) => env.call(`/assets/${n}.js`));
-  await expect.poll(env.received).toBe(160);
+  const requests = await burst(env, 160, n => `/assets/${n}.js`);
   await expect.poll(() => env.active.size).toBe(LIMITS.streams);
   expect(env.paths).toHaveLength(LIMITS.streams);
   env.release();
@@ -59,8 +67,7 @@ it('queues a browser startup burst without exceeding the installed peer stream l
 });
 it('bounds queued reads and refuses queued writes or read bodies without forwarding them', async () => {
   const env = await setup(5000);
-  const requests = Array.from({ length: LIMITS.streams + 256 }, () => env.call());
-  await expect.poll(env.received).toBe(LIMITS.streams + 256);
+  const requests = await burst(env, LIMITS.streams + 256);
   expect(await env.call('/overflow').response).toBe(503);
   expect(await env.call('/write', 'POST').response).toBe(503);
   expect(await env.call('/body', 'GET', { 'content-length': '1' }).response).toBe(503);

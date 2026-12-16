@@ -85,21 +85,26 @@ describe('front door', () => {
     try {
       // Hold completed HTTP connections open as an edge proxy does. The app's
       // module graph plus API calls exceeds the old 160-socket front-door cap.
-      const replies = await Promise.all(Array.from({ length: 240 }, () => new Promise<string>((resolve) => {
-        let received = '';
-        const socket = netConnect(door!.port, '127.0.0.1', () => {
-          socket.write('GET /install.sh HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n');
-        });
-        sockets.push(socket);
-        socket.setTimeout(3_000, () => socket.destroy());
-        socket.on('data', (chunk) => {
-          received += chunk.toString();
-          if (received.includes('\r\n\r\n')) resolve(received.split('\r\n')[0]);
-        });
-        socket.on('error', () => resolve(received));
-        socket.on('close', () => resolve(received));
-      })));
+      // Avoid overflowing the OS listen backlog while retaining every accepted socket.
+      const replies: string[] = [];
+      for (let offset = 0; offset < 240; offset += 64) {
+        replies.push(...await Promise.all(Array.from({ length: Math.min(64, 240 - offset) }, () => new Promise<string>((resolve) => {
+          let received = '';
+          const socket = netConnect(door!.port, '127.0.0.1', () => {
+            socket.write('GET /install.sh HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n\r\n');
+          });
+          sockets.push(socket);
+          socket.setTimeout(3_000, () => socket.destroy());
+          socket.on('data', (chunk) => {
+            received += chunk.toString();
+            if (received.includes('\r\n\r\n')) resolve(received.split('\r\n')[0]);
+          });
+          socket.on('error', () => resolve(received));
+          socket.on('close', () => resolve(received));
+        }))));
+      }
       expect(replies.filter((status) => status === 'HTTP/1.1 410 Gone')).toHaveLength(240);
+      expect(sockets.filter(socket => !socket.destroyed)).toHaveLength(240);
     } finally {
       for (const socket of sockets) socket.destroy();
     }
