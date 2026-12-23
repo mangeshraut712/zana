@@ -90,3 +90,11 @@ it('rejects malformed, protected, and oversized switcher visibility', () => {
   const hidden = Object.fromEntries(Array.from({ length: 256 }, (_, n) => [String(n), true]));
   expect(() => mergeViewProfilePreferences({ entries: {}, hidden }, { entries: {}, hidden: { extra: true } })).toThrow(/256/);
 });
+
+it('preserves the pinned-only filter and rejects non-boolean flags', () => {
+  for (const pinnedBotsOnly of [true, false]) {
+    const value = {...entry, pinnedBotsOnly};
+    expect(parseViewProfilePreferences({entries: {sample: value}})?.entries.sample).toEqual(value);
+  }
+  expect(parseViewProfilePreferences({entries: {sample: {...entry, pinnedBotsOnly: 'false'}}})).toBeUndefined();
+});

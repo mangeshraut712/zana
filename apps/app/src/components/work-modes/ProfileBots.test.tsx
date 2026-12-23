@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { PluginNavPanelRegistration } from '@zana-ai/zcc-plugin-sdk';
 import { ProfileBotPicker, ProfileBotsSection } from './ProfileBots.js';
 import { botRef, type ProfileBot, type ProfileBotDirectory } from '../../lib/profile-bots.js';
-import { DEFAULT_VIEW } from '../../lib/view-profiles.js';
+import { DEFAULT_VIEW, deleteViewProfile, profileCatalogue, subscribeViewProfiles } from '../../lib/view-profiles.js';
 import { useUi } from '../../store.js';
 
 const bot = (id: string):ProfileBot => ({id,name:'Agent '+id,contributorId:'crew',projectId:'project',color:'#4177bb'});
@@ -51,19 +51,35 @@ it('reports open errors, links multiple directories and discards completion afte
   view.unmount();await act(async()=>finish('main'));
 });
 
-it('keeps unpinned bots discoverable and distinguishes loading, empty and filtered directories', () => {
-  const profile = {...DEFAULT_VIEW, pinnedBots: []};
-  const section = (dir: ProfileBotDirectory) => <MemoryRouter><ProfileBotsSection profile={profile} directory={dir} edit={vi.fn()}/></MemoryRouter>;
+it('keeps unpinned bots discoverable and remembers the filter per view', ({ onTestFinished }) => {
+  const id = 'local-filter';
+  const section = (dir: ProfileBotDirectory, viewId = id) => {
+    const profile = profileCatalogue().find(row => row.id === viewId) ?? {...DEFAULT_VIEW, id: viewId, pinnedBots: []};
+    return <MemoryRouter><ProfileBotsSection profile={profile} directory={dir} edit={vi.fn()}/></MemoryRouter>;
+  };
   const mounted = render(section(directory({bots: [], loading: true})));
   expect(screen.getByText('Loading bots…')).toBeTruthy();
   mounted.rerender(section(directory({bots: []})));
   expect(screen.getByText('No bots yet.')).toBeTruthy();
   mounted.rerender(section(directory()));
   expect(screen.getByRole('button', {name: 'Agent one'})).toBeTruthy();
+  onTestFinished(() => deleteViewProfile(id));
+  const unsubscribe = subscribeViewProfiles(() => mounted.rerender(section(directory())));
+  onTestFinished(unsubscribe);
   const filter = screen.getByRole('button', {name: 'Pinned only'});
   fireEvent.click(filter);
   expect(filter.getAttribute('aria-pressed')).toBe('true');
   expect(screen.getByText('No pinned bots.')).toBeTruthy();
+  unsubscribe();
+  mounted.unmount();
+  const restored = render(section(directory()));
+  expect(screen.getByText('No pinned bots.')).toBeTruthy();
+  restored.rerender(section(directory(), 'local-other'));
+  expect(screen.getByRole('button', {name: 'Agent one'})).toBeTruthy();
+  restored.rerender(section(directory()));
+  fireEvent.click(screen.getByRole('button', {name: 'Pinned only'}));
+  restored.rerender(section(directory()));
+  expect(screen.getByRole('button', {name: 'Agent one'})).toBeTruthy();
   fireEvent.click(screen.getByRole('button', {name: 'Bots'}));
   expect(screen.queryByRole('link', {name: 'All bots'})).toBeNull();
 });
@@ -86,4 +102,12 @@ it('keeps the Bots section collapsed across a remount (e.g. navigating away and 
       return {collapsedSections: next};
     });
   }
+});
+
+it('reports a failed filter save without hiding unpinned bots', () => {
+  const profile = {...DEFAULT_VIEW, id: 'invalid id', pinnedBots: []};
+  render(<MemoryRouter><ProfileBotsSection profile={profile} directory={directory()} edit={vi.fn()}/></MemoryRouter>);
+  fireEvent.click(screen.getByRole('button', {name: 'Pinned only'}));
+  expect(screen.getByRole('alert').textContent).toContain('Could not save');
+  expect(screen.getByRole('button', {name: 'Agent one'})).toBeTruthy();
 });

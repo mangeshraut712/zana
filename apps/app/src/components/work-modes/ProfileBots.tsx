@@ -6,7 +6,7 @@ import { botRef, botRefKey, resolveProfileBotPins, type ProfileBot, type Profile
 import { getPluginPanelRoutePath, getThreadRoutePath } from '../../lib/route-paths.js';
 import { useMobileNavDismiss } from '../mobile-nav-context.js';
 import { useUi } from '../../store.js';
-import type { ViewProfile } from '../../lib/view-profiles.js';
+import { saveViewProfile, type ViewProfile } from '../../lib/view-profiles.js';
 
 function BotIcon({ bot }: { bot?: ProfileBot }) {
   const color = bot?.color && /^#[0-9a-f]{6}$/i.test(bot.color) ? bot.color : undefined;
@@ -35,7 +35,15 @@ export function ProfileBotsSection({ profile, directory, edit }: {
   const sectionKey = `profile-bots:${profile.id}`;
   const expanded = !useUi((s) => !!s.collapsedSections[sectionKey]);
   const toggleSection = useUi((s) => s.toggleSection);
-  const [pinnedOnly, setPinnedOnly] = useState(false);
+  const pinnedOnly = profile.pinnedBotsOnly ?? false;
+  const togglePinnedOnly = () => {
+    try {
+      saveViewProfile({ ...profile, pinnedBotsOnly: !pinnedOnly });
+      setError('');
+    } catch {
+      setError('Could not save the pinned bots filter.');
+    }
+  };
   const pinnedKeys = new Set(pins.map(botRefKey));
   const rows = [...pins.flatMap(ref => known.get(botRefKey(ref)) ?? []),
     ...(pinnedOnly ? [] : directory.bots.filter(bot => !pinnedKeys.has(botRefKey(botRef(bot)))))];
@@ -57,7 +65,7 @@ export function ProfileBotsSection({ profile, directory, edit }: {
   return <section className="profile-bot-section" aria-label="Bots">
     <div className="profile-bot-heading">
       <button type="button" className="sidebar-projects-heading" aria-controls={bodyId} aria-expanded={expanded} onClick={() => toggleSection(sectionKey)}>Bots <ChevronRight size={14}/></button>
-      <button type="button" className="icon-btn" aria-label="Pinned only" title="Pinned only" aria-pressed={pinnedOnly} onClick={() => setPinnedOnly(!pinnedOnly)}><Pin size={14}/></button>
+      <button type="button" className="icon-btn" aria-label="Pinned only" title="Pinned only" aria-pressed={pinnedOnly} onClick={togglePinnedOnly}><Pin size={14}/></button>
       <button type="button" className="icon-btn" aria-label="Edit pinned bots" onClick={edit}><SlidersHorizontal size={14} /></button>
     </div>
     <div id={bodyId} data-sidebar-collection-body hidden={!expanded}>

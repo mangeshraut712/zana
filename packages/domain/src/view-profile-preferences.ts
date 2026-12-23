@@ -24,6 +24,7 @@ const layoutSchema = z.object({
   basicSidebarOrder: basicSidebarOrderSchema.optional(),
   destinations: z.array(z.object({ id: destinationId, visible: z.boolean(), label: name.optional(), basic: z.boolean().optional() })).min(1).max(128),
   pinnedBots: profileBotPinsSchema.optional(),
+  pinnedBotsOnly: z.boolean().optional(),
   connectionId: z.string().min(1).max(200).optional(),
   providerSettings: viewProviderSettingsSchema.optional(),
   source: z.object({ catalog: z.string().min(1).max(4096), templateId: id, version: z.string().min(1).max(200) }).optional(),

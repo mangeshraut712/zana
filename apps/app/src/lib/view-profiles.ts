@@ -12,6 +12,7 @@ export interface ViewProfileTemplate {
   destinations: { id: string; visible: boolean; label?: string; basic?: boolean }[];
   showContext: boolean;
   pinnedBots?: ProfileBotRef[];
+  pinnedBotsOnly?: boolean;
 }
 
 type Source = { catalog: string; templateId: string; version: string };
@@ -57,7 +58,8 @@ function normalize(template: ViewProfileTemplate & Pick<ViewProfile, 'basicSideb
   const basicHome = destinations.find(item => item.id === template.basicHome && item.id !== 'app:new' && isViewPage(item.id) && item.visible && item.basic)?.id;
   const basicSidebarOrder = basicSidebarOrderSchema.optional().parse(template.basicSidebarOrder);
   const pins = template.pinnedBots === undefined ? undefined : profileBotPinsSchema.parse(template.pinnedBots);
-  return { ...(basicHome && { basicHome }), ...(basicSidebarOrder && { basicSidebarOrder }), ...(pins !== undefined ? { pinnedBots: pins } : {}), name: template.name.trim(), provider: template.provider, home: template.home, destinations, showContext: template.showContext };
+  return { ...(typeof template.pinnedBotsOnly === 'boolean' && { pinnedBotsOnly: template.pinnedBotsOnly }),
+    ...(basicHome && { basicHome }), ...(basicSidebarOrder && { basicSidebarOrder }), ...(pins !== undefined ? { pinnedBots: pins } : {}), name: template.name.trim(), provider: template.provider, home: template.home, destinations, showContext: template.showContext };
 }
 
 function persistedProfiles(): ViewProfile[] {

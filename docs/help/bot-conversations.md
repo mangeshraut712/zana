@@ -2,6 +2,8 @@
 
 Open a bot from the sidebar. Each message you send from Bot Home starts a new thread in both Basic and Advanced. Your message stays in Home, and the bot answers in the side panel. Send follow-ups in that panel to keep them in the same thread. Home and replies use the bot’s configured location, so neither composer asks you to choose a machine or project. To return later, select the reply count beneath your original message.
 
+Select **Pinned only** in the Bots sidebar to hide unpinned bots. Each view remembers its own filter when you leave and return. Select it again to show all bots.
+
 The Bots sidebar shows **Working** while the bot is answering in Home or any reply thread, running a background job, or handling an AI routine. You can switch conversations and still see which bots are busy.
 
 Use the harness and model picker in the Home composer to choose which coding agent, such as Claude Code or Codex, answers your next message. It starts with the harness set in the bot’s settings. Your choice applies to the new thread only: Home and earlier threads keep their harness, and a thread’s own composer can change the model but not the harness. A reply to an update that already has a thread goes to that thread on its original harness. If the harness isn’t installed on the bot’s machine, Zana asks you to install it or pick another one before sending.
